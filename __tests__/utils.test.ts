@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { generateSlug, makeUniqueSlug, formatRelativeTime } from "@/lib/utils";
 
 // ============================================================
@@ -22,14 +22,21 @@ describe("generateSlug", () => {
     expect(generateSlug("a   b   c")).toBe("a-b-c");
   });
 
-  // TODO [easy-challenge]: Add test cases for the following:
-  // 1. A name that is already a valid slug (no changes needed)
-  // 2. A name with numbers (numbers should be preserved)
-  // 3. An empty string (what should the output be? Check the implementation)
-  // 4. A name with leading/trailing hyphens after special char removal
-  //
-  // Hint: read `src/lib/utils.ts` to understand the exact transformation rules
-  // before writing your assertions.
+  it("preserves valid slugs without changing them", () => {
+    expect(generateSlug("already-valid-slug")).toBe("already-valid-slug");
+  });
+
+  it("retains numbers exactly where placed", () => {
+    expect(generateSlug("Module 123 v2")).toBe("module-123-v2");
+  });
+
+  it("handles strictly empty strings smoothly", () => {
+    expect(generateSlug("")).toBe("");
+  });
+
+  it("strips bleeding hyphens resulting from bounding special characters", () => {
+    expect(generateSlug("!!my app!?")).toBe("my-app");
+  });
 });
 
 // ============================================================
@@ -49,23 +56,51 @@ describe("makeUniqueSlug", () => {
     expect(makeUniqueSlug("my-app", ["my-app", "my-app-1"])).toBe("my-app-2");
   });
 
-  // TODO [easy-challenge]: Add test cases for:
-  // 1. When many suffixed versions already exist (e.g. -1 through -5)
-  // 2. When the existing list contains similar but non-conflicting slugs
-  //    e.g. existing = ["my-app-tool"] should NOT block "my-app"
+  it("scales gracefully when many incremental suffixes already exist", () => {
+    expect(makeUniqueSlug("my-app", ["my-app", "my-app-1", "my-app-2", "my-app-3"])).toBe("my-app-4");
+  });
+
+  it("avoids suffixing when the duplicate is merely a similar prefix string", () => {
+    expect(makeUniqueSlug("my-app", ["my-app-tool"])).toBe("my-app");
+  });
 });
 
 // ============================================================
 // formatRelativeTime — NOT yet tested, candidate must write all tests
 // ============================================================
 
-// TODO [easy-challenge]: Write a full test suite for `formatRelativeTime`.
-// Requirements:
-// - "just now" for dates less than 1 minute ago
-// - "{n}m ago" for dates 1–59 minutes ago
-// - "{n}h ago" for dates 1–23 hours ago
-// - "{n}d ago" for dates 1–29 days ago
-// - toLocaleDateString() format for dates 30+ days ago
-//
-// Hint: You'll need to mock or control `Date.now()` to make these tests
-// deterministic. Look into Vitest's `vi.setSystemTime()`.
+describe("formatRelativeTime", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2023, 5, 15, 12, 0, 0)); // June 15, 2023, 12:00:00
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("outputs 'just now' when delta is less than a single minute", () => {
+    const time = new Date(2023, 5, 15, 11, 59, 10);
+    expect(formatRelativeTime(time)).toBe("just now");
+  });
+
+  it("outputs minute deltas matching '{n}m ago'", () => {
+    const time = new Date(2023, 5, 15, 11, 40, 0); // 20 mins ago
+    expect(formatRelativeTime(time)).toBe("20m ago");
+  });
+
+  it("outputs hour deltas matching '{n}h ago'", () => {
+    const time = new Date(2023, 5, 15, 5, 0, 0); // 7 hours ago
+    expect(formatRelativeTime(time)).toBe("7h ago");
+  });
+
+  it("outputs day deltas matching '{n}d ago'", () => {
+    const time = new Date(2023, 5, 5, 12, 0, 0); // 10 days ago
+    expect(formatRelativeTime(time)).toBe("10d ago");
+  });
+
+  it("defaults to standardized toLocaleDateString() for spans of 30+ days", () => {
+    const time = new Date(2023, 0, 1, 12, 0, 0); // months ago
+    expect(formatRelativeTime(time)).toBe(time.toLocaleDateString());
+  });
+});
